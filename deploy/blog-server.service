@@ -1,0 +1,25 @@
+# blog-server systemd 服务（非容器化部署用）
+# 安装：sudo cp deploy/blog-server.service /etc/systemd/system/
+#       sudo systemctl daemon-reload && sudo systemctl enable --now blog-server
+[Unit]
+Description=Blog Server (Spring Boot)
+After=network.target mysql.service redis.service
+Wants=mysql.service redis.service
+
+[Service]
+Type=simple
+User=app
+WorkingDirectory=/opt/blog
+ExecStart=/usr/bin/java \
+  -Xms512m -Xmx1g \
+  -Duser.timezone=Asia/Shanghai \
+  -jar /opt/blog/blog-server.jar \
+  --spring.profiles.active=prod
+# 通过 EnvironmentFile 注入所有密钥（文件权限 600，勿入库）
+EnvironmentFile=/opt/blog/blog.env
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

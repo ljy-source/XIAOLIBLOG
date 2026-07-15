@@ -1,0 +1,30 @@
+{
+  "name": "blog-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --experimental-loader ./test/resolve-loader.mjs test/sanitize.test.mjs && node --experimental-loader ./test/resolve-loader.mjs test/validatePassword.test.mjs"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.1",
+    "axios": "^1.6.7",
+    "dayjs": "^1.11.10",
+    "dompurify": "^3.4.12",
+    "element-plus": "^2.4.4",
+    "highlight.js": "^11.9.0",
+    "marked": "^12.0.0",
+    "pinia": "^2.1.7",
+    "vue": "^3.4.21",
+    "vue-router": "^4.3.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.4",
+    "jsdom": "^24.0.0",
+    "sass": "^1.71.1",
+    "vite": "^5.1.5"
+  }
+}

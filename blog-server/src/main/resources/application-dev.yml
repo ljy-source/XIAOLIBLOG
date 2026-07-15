@@ -1,0 +1,65 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/blog_system?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&createDatabaseIfNotExist=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:123456}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+  sql:
+    init:
+      # 不要再用 always: 会把 schema.sql 里的 DROP TABLE 跑一遍, 把用户数据全清空
+      # 首次初始化或重置可临时设 BLOG_INIT_SCHEMA=always 重启一次
+      mode: ${BLOG_INIT_SCHEMA:never}
+  # SMTP 邮件配置（QQ邮箱）
+  mail:
+    host: ${MAIL_HOST:smtp.qq.com}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:your_email@qq.com}
+    password: ${MAIL_PASSWORD:your_smtp_authorization_code}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: true
+          socketFactory:
+            class: javax.net.ssl.SSLSocketFactory
+            port: 465
+    default-encoding: UTF-8
+
+# 邮件发件人配置
+blog:
+  jwt:
+    # 开发环境固定密钥：避免每次重启后端导致 JWT 密钥随机变化、旧 token 失效被踢回登录页。
+    # 生产环境仍通过环境变量 BLOG_JWT_SECRET 覆盖（>= 32 字符）。
+    secret: ${BLOG_JWT_SECRET:blog-system-dev-jwt-secret-key-please-change-in-prod-2024}
+  mail:
+    from: ${MAIL_FROM:your_email@qq.com}
+    site-name: 小李日记
+  agent:
+    # 开发环境默认启用，接入本地 Ollama（qwen3:4b，免 API Key）。
+    # 想切回 mock 演示：BLOG_AGENT_MOCK=true；换其他厂商：BLOG_AGENT_PROVIDER=deepseek 等。
+    enabled: ${BLOG_AGENT_ENABLED:true}
+    mock: ${BLOG_AGENT_MOCK:false}
+    provider: ${BLOG_AGENT_PROVIDER:ollama}
+    # qwen3 是推理模型，思考链会耗尽 token 预算导致 content 为空，故需较大 max-tokens；
+    # 本地 4B 模型生成长文本约 30s，旧 30s 超时不够，调到 120s。
+    max-tokens: ${BLOG_AGENT_MAX_TOKENS:4096}
+    timeout-seconds: ${BLOG_AGENT_TIMEOUT:120}
+    # 开发环境允许访客直接对话；生产建议关闭并登录后使用。
+    public-chat: ${BLOG_AGENT_PUBLIC_CHAT:true}
+
+# 接口文档/调试工具：仅开发环境开放，生产环境由 application.yml 默认关闭。
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+knife4j:
+  enable: true

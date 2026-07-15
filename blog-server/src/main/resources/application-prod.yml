@@ -1,0 +1,88 @@
+# 生产环境配置（通过 --spring.profiles.active=prod 或 SPRING_PROFILES_ACTIVE=prod 启用）
+# 原则：最小化对外暴露、收紧日志、关闭演示/调试能力。
+
+spring:
+  # 关闭 Spring Boot 自带的 sql 初始化（schema.sql 含 DROP TABLE，已被 Flyway 取代）
+  sql:
+    init:
+      enabled: false
+
+  # ===== 生产数据库（全部走环境变量，由 DBA 预先建库并授最小权限账号）=====
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:blog_system}?useUnicode=true&characterEncoding=utf8&useSSL=true&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=false
+    username: ${MYSQL_USER}
+    password: ${MYSQL_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+
+  # ===== 生产邮件（SMTP 凭据走环境变量）=====
+  mail:
+    host: ${MAIL_HOST:smtp.qq.com}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: true
+          socketFactory:
+            class: javax.net.ssl.SSLSocketFactory
+            port: 465
+    default-encoding: UTF-8
+
+  # ===== 健康检查（仅暴露 health，供云上探活；其余端点保持关闭）=====
+  management:
+    endpoints:
+      web:
+        exposure:
+          include: health
+    endpoint:
+      health:
+        show-details: never
+    server:
+      port: 8081   # 与业务端口 8080 隔离，外部不可直接访问
+
+springdoc:
+  api-docs:
+    enabled: false
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: false
+    path: /swagger-ui.html
+
+knife4j:
+  enable: false
+
+logging:
+  level:
+    root: INFO
+    com.blog: INFO
+    org.springframework.security: WARN
+
+blog:
+  # 生产环境强制要求通过环境变量注入密钥，禁止任何非空默认密钥
+  jwt:
+    secret: ${BLOG_JWT_SECRET}
+  # 生产默认关闭 AI 公开对话与 mock；如需开启请显式配置
+  agent:
+    enabled: ${BLOG_AGENT_ENABLED:false}
+    public-chat: ${BLOG_AGENT_PUBLIC_CHAT:false}
+    mock: ${BLOG_AGENT_MOCK:false}
+  # 上传目录生产必须指向持久卷（容器化时挂载到该路径）
+  upload:
+    base-dir: ${BLOG_UPLOAD_DIR:/data/blog/uploads}
+    base-url: ${BLOG_UPLOAD_URL:/api/files/view/}
+  # 生产 Cookie：HTTPS 下必须 Secure + 真实域名
+  cookie:
+    domain: ${BLOG_COOKIE_DOMAIN}
+    secure: ${BLOG_COOKIE_SECURE:true}
+  # 生产 CORS 白名单：不再在 YAML 写死，交由环境变量 BLOG_CORS_ORIGINS（逗号分隔，逗号分隔真实域名）注入。
+  # 留空时 CorsConfig 会返回空白名单并在非 dev 环境被 SecurityStartupGuard 拦截，避免误配。
+  # 详见 CorsConfig。
+  cors:
+    allowed-origins: []

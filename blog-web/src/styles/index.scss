@@ -1,0 +1,998 @@
+@use './variables.scss' as *;
+
+// ============================================
+// 全局重置
+// ============================================
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: var(--paper-noise);
+  background-size: 220px 220px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.6;
+  mix-blend-mode: multiply;
+}
+
+#app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 1;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.2s var(--ease);
+  &:hover {
+    color: var(--color-primary);
+  }
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: inherit;
+}
+
+input,
+textarea {
+  font-family: inherit;
+  outline: none;
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-ink);
+}
+
+// 滚动条
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(26, 26, 46, 0.18);
+  border-radius: 4px;
+  &:hover {
+    background: rgba(26, 26, 46, 0.3);
+  }
+}
+
+// 通用容器
+.container {
+  width: 100%;
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+// ============================================
+// Element Plus 主题覆盖
+// ============================================
+:root {
+  --el-color-primary: var(--color-primary);
+  --el-color-primary-light-3: #d96b5d;
+  --el-color-primary-light-5: #e08b7e;
+  --el-color-primary-light-7: #e7a99e;
+  --el-color-primary-light-8: #ecb8af;
+  --el-color-primary-light-9: #f1c8c0;
+  --el-color-primary-dark-2: #9c2e23;
+  --el-color-success: var(--color-success);
+  --el-color-warning: var(--color-warning);
+  --el-color-danger: var(--color-danger);
+  --el-color-info: var(--color-info);
+  --el-border-radius-base: 8px;
+  --el-font-family: var(--font-sans);
+}
+
+.el-button {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  letter-spacing: 0.5px;
+  transition: all 0.25s var(--ease-out);
+}
+.el-button--primary {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  &:hover,
+  &:focus {
+    background: var(--color-primary-dark);
+    border-color: var(--color-primary-dark);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-glow);
+  }
+}
+.el-input__wrapper {
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--color-border) inset;
+  transition: box-shadow 0.25s var(--ease-out);
+  &:hover {
+    box-shadow: 0 0 0 1px var(--color-primary-light) inset;
+  }
+  &.is-focus {
+    box-shadow: 0 0 0 1px var(--color-primary) inset !important;
+  }
+}
+.el-tag {
+  border-radius: 4px;
+  font-family: var(--font-sans);
+}
+.el-card {
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.el-pagination {
+  --el-pagination-button-bg-color: transparent;
+  justify-content: center;
+  padding: 32px 0 8px;
+}
+.el-skeleton__item {
+  background: linear-gradient(90deg, #f4ede0 0%, #efe6d3 50%, #f4ede0 100%);
+}
+.el-empty {
+  padding: 60px 0;
+  .el-empty__description {
+    font-family: var(--font-serif);
+    color: var(--color-text-muted);
+    letter-spacing: 1px;
+  }
+}
+.el-message {
+  font-family: var(--font-sans);
+}
+
+// ============================================
+// 页面切换动画
+// ============================================
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s var(--ease-out);
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.slide-up-enter-active,
+.slide-up-leave-active {
+  transition: all 0.4s var(--ease-out);
+}
+.slide-up-enter-from {
+  opacity: 0;
+  transform: translateY(20px);
+}
+.slide-up-leave-to {
+  opacity: 0;
+  transform: translateY(-20px);
+}
+
+// ============================================
+// 通用动画类
+// ============================================
+.fade-in-up {
+  animation: fadeInUp 0.6s var(--ease-out) both;
+}
+.fade-in {
+  animation: fadeIn 0.6s var(--ease-out) both;
+}
+.zoom-in {
+  animation: zoomIn 0.5s var(--ease-out) both;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes zoomIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+// 错开动画
+@for $i from 1 through 8 {
+  .stagger-#{$i} {
+    animation-delay: #{$i * 80}ms;
+  }
+}
+
+// ============================================
+// 通用标题样式
+// ============================================
+.section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 32px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--color-border);
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: -1px;
+    width: 48px;
+    height: 2px;
+    background: linear-gradient(90deg, var(--color-primary), var(--color-gold));
+  }
+
+  .title-text {
+    font-family: var(--font-serif);
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--color-ink);
+    letter-spacing: 1px;
+    position: relative;
+    padding-left: 18px;
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 5px;
+      height: 24px;
+      background: linear-gradient(180deg, var(--color-primary), var(--color-gold));
+      border-radius: 3px;
+    }
+  }
+
+  .title-en {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    margin-left: 14px;
+    font-weight: 500;
+  }
+
+  .more-link {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: all 0.2s var(--ease);
+    position: relative;
+    padding-bottom: 2px;
+    &::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 0;
+      height: 1px;
+      background: var(--color-primary);
+      transition: width 0.3s var(--ease-out);
+    }
+    &:hover {
+      color: var(--color-primary);
+      &::after {
+        width: 100%;
+      }
+    }
+  }
+}
+
+// ============================================
+// 装饰元素
+// ============================================
+.deco-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 56px 0;
+  color: var(--color-text-muted);
+
+  &::before,
+  &::after {
+    content: '';
+    height: 1px;
+    width: 80px;
+    background: linear-gradient(90deg, transparent, var(--color-border), transparent);
+  }
+
+  .deco-mark {
+    font-family: var(--font-serif);
+    font-size: 18px;
+    color: var(--color-primary);
+    letter-spacing: 6px;
+  }
+}
+
+// 装饰性印章 / 朱印
+.ink-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  background: var(--color-primary);
+  color: #fff;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 600;
+  border-radius: 4px;
+  position: relative;
+  letter-spacing: 1px;
+  transform: rotate(-4deg);
+  box-shadow: 0 4px 12px rgba(196, 69, 54, 0.3);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 2px;
+  }
+}
+
+// 通用印刷感纸纹容器
+.paper-card {
+  background: linear-gradient(180deg, #fff 0%, #fdfaf3 100%);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: all 0.3s var(--ease-out);
+  position: relative;
+  overflow: hidden;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: var(--paper-noise);
+    background-size: 180px;
+    opacity: 0.4;
+    pointer-events: none;
+    mix-blend-mode: multiply;
+  }
+
+  &:hover {
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+  }
+}
+
+// ============================================
+// 深色模式：覆盖硬编码浅色表面
+// ============================================
+:root[data-theme="dark"] {
+  body {
+    color: var(--color-text);
+    background: var(--color-bg);
+  }
+  // 纸纹噪点在深色上改用 screen 混合，避免整体过暗
+  body::before {
+    opacity: 0.22;
+    mix-blend-mode: screen;
+  }
+
+  // Element Plus 基础表面
+  .el-input__wrapper {
+    background: var(--color-bg-alt);
+    box-shadow: 0 0 0 1px var(--color-border) inset;
+  }
+  .el-textarea__inner {
+    background: var(--color-bg-alt);
+    color: var(--color-text);
+    box-shadow: 0 0 0 1px var(--color-border) inset;
+  }
+  // 加载遮罩（默认近白半透明 → 暗色，避免重挂载/数据请求时白闪）
+  .el-loading-mask {
+    background-color: rgba(20, 19, 29, 0.72) !important;
+  }
+  .el-loading-spinner .circular {
+    stroke: var(--color-primary);
+  }
+  .el-loading-spinner .el-loading-text {
+    color: var(--color-text-muted);
+  }
+  .el-skeleton__item {
+    background: linear-gradient(90deg, #211f2e 0%, #2a2838 50%, #211f2e 100%);
+  }
+  .el-card {
+    background: var(--color-paper);
+  }
+  .el-dropdown-menu.user-menu {
+    background: rgba(22, 21, 31, 0.98);
+    border-color: var(--color-border-light);
+  }
+
+  // 印刷感纸纹容器
+  .paper-card {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.2;
+    }
+  }
+
+  // 分类卡片（硬编码浅色白底 → 暗色表面）
+  .cat-card {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    border-color: var(--color-border);
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.18;
+    }
+  }
+  .detail-header {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    border-color: var(--color-border);
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.18;
+    }
+  }
+
+  // 文章卡片（硬编码浅色白底 → 暗色表面）
+  .article-card {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    border-color: var(--color-border);
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.15;
+    }
+
+    // 封面装饰水印文字（暗色下提亮）
+    .cover-pattern .pattern-text {
+      color: rgba(255, 255, 255, 0.35);
+    }
+
+    // 左上角分类药丸标签（白底 → 半透明深底）
+    .cover-cat {
+      background: rgba(20, 18, 30, 0.75);
+      color: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    // 封面渐变遮罩加强（确保底部文字可读）
+    .cover-overlay {
+      background:
+        linear-gradient(180deg, transparent 30%, rgba(10, 9, 18, 0.75) 100%),
+        linear-gradient(45deg, rgba(196, 69, 54, 0.06) 0%, transparent 50%);
+    }
+  }
+
+  // 首页分类磁贴（硬编码浅色白底 → 暗色表面）
+  .category-tile {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    border-color: var(--color-border);
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.18;
+    }
+  }
+
+  // 顶部导航（组件内 scoped 硬编码浅色背景）
+  .app-header {
+    background: rgba(20, 19, 29, 0.82);
+    border-bottom-color: var(--color-border);
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.15;
+    }
+
+    // 滚动后吸顶状态（原 rgba(250,247,241,0.96) 白底 → 深底）
+    &.scrolled {
+      background: rgba(20, 19, 29, 0.94);
+      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
+      border-bottom-color: var(--color-border);
+    }
+
+    // 导航药丸（白底 → 暗色玻璃）
+    .nav {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+    // 激活指示器
+    .nav-indicator {
+      background: linear-gradient(135deg, var(--color-text) 0%, #3a3a5a 100%);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    // 搜索框
+    .search-wrap {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.1);
+      &.focus {
+        background: rgba(30, 28, 42, 0.9);
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 3px rgba(196, 69, 54, 0.15);
+      }
+    }
+
+    // 用户触发器
+    .user-trigger {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.1);
+      &:hover {
+        background: rgba(255, 255, 255, 0.12);
+        border-color: var(--color-primary);
+      }
+    }
+
+    // 主题切换按钮
+    .theme-toggle {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.12);
+      color: var(--color-text);
+      &:hover {
+        background: rgba(255, 255, 255, 0.16);
+        border-color: var(--color-primary);
+        color: var(--color-primary);
+      }
+    }
+
+    // 汉堡菜单按钮
+    .menu-toggle {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.12);
+      .bar {
+        background: var(--color-text);
+      }
+      &:hover {
+        background: rgba(255, 255, 255, 0.16);
+        border-color: var(--color-primary);
+      }
+    }
+
+    // 登录按钮（Element Plus primary 已有颜色，只需确保背景不冲突）
+    .login-btn {
+      --el-button-bg-color: var(--color-primary);
+      --el-button-border-color: var(--color-primary);
+    }
+
+    .header-top-line {
+      color: var(--color-text-muted);
+      border-bottom-color: var(--color-border-light);
+    }
+  }
+
+  // 搜索 Hero
+  .search-hero {
+    background: linear-gradient(135deg, #12121c 0%, #1e1c2e 50%, #2a2030 100%);
+  }
+
+  // 搜索筛选栏 / 建议块（硬编码 #fff 渐变）
+  .search-filters,
+  .suggest-block {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    border-color: var(--color-border-light);
+  }
+
+  // 页脚（硬编码暖色渐变 → 暗色）
+  .app-footer {
+    background: linear-gradient(180deg, #14131d 0%, #1a1826 50%, #1e1c2a 100%);
+    border-top-color: var(--color-border-light);
+    .footer-decor .decor-svg path {
+      fill: var(--color-bg-alt);
+    }
+  }
+
+  // ═════════ 首页 Home.vue ═════════
+  // 侧栏区块（精选/标签云/引言）
+  .side-block {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    border-color: var(--color-border);
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.18;
+    }
+  }
+
+  // ═════════ 标签页 TagArticles.vue ═════════
+  // 标签云容器
+  .tag-cloud {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    border-color: var(--color-border);
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.18;
+    }
+    // 首页 TagCloud 组件用的 .tag-item
+    .tag-item {
+      background: rgba(60, 55, 80, 0.5);
+      border-color: rgba(255, 255, 255, 0.08);
+      &:hover {
+        box-shadow: 0 4px 12px rgba(196, 69, 54, 0.35);
+      }
+      .tag-count {
+        color: rgba(255, 255, 255, 0.7);
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+    }
+    // 标签页 TagArticles.vue 用的 .tag-tile（白底药丸 → 暗色）
+    .tag-tile {
+      background: linear-gradient(180deg, #2a2740 0%, #221f30 100%);
+      color: var(--color-text);
+      border-color: rgba(255, 255, 255, 0.1);
+      .tile-hash {
+        color: var(--color-accent);
+      }
+      .tile-count {
+        color: rgba(255, 255, 255, 0.75);
+        background: rgba(196, 69, 54, 0.15);
+        border: none;
+      }
+      &:hover {
+        background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
+        border-color: transparent;
+        color: #fff;
+        .tile-hash, .tile-count {
+          color: rgba(255, 255, 255, 0.95);
+        }
+        .tile-count {
+          background: rgba(255, 255, 255, 0.2);
+        }
+      }
+    }
+  }
+
+  // ═════════ 归档 Archive.vue ═════════
+  // 月份标签（白底竖条）
+  .month-label {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    border-color: var(--color-border);
+  }
+  // 侧栏卡片（标签云）
+  .side-card {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    border-color: var(--color-border);
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.18;
+    }
+  }
+
+  // ═════════ 关于 About.vue ═════════
+  // 纸质内容块（介绍段落）
+  .paper-block {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    border-color: var(--color-border);
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.18;
+    }
+  }
+  // 统计数字卡片
+  .stat-card {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    border-color: var(--color-border);
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.18;
+    }
+  }
+  // 友情链接卡片
+  .friend-card {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    border-color: var(--color-border);
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.18;
+    }
+  }
+
+  // ═════════ 个人中心 Profile.vue ═════════
+  // 侧边栏信息卡（需 !important 覆盖 scoped）
+  .profile-side {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%) !important;
+    border-color: var(--color-border) !important;
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.18;
+    }
+    // 统计卡片
+    .stats-card {
+      background: rgba(255, 255, 255, 0.04) !important;
+      border-color: var(--color-border) !important;
+    }
+  }
+  // 主表单区（需 !important 覆盖 scoped）
+  .profile-main {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%) !important;
+    border-color: var(--color-border) !important;
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.15;
+    }
+    // 表单区块
+    .form-section {
+      background: rgba(255, 255, 255, 0.03);
+      border-color: var(--color-border) !important;
+    }
+    // 空状态卡片
+    .empty-state {
+      .el-icon { color: var(--color-text-muted); }
+      p { color: var(--color-text-muted); }
+    }
+    // 文章卡片网格内的卡片
+    .post-card {
+      background: rgba(255, 255, 255, 0.04) !important;
+      border-color: var(--color-border) !important;
+    }
+    // 评论项
+    .comment-item {
+      background: rgba(255, 255, 255, 0.03) !important;
+      border-color: var(--color-border) !important;
+    }
+    // 标题区域下划线
+    .section-title {
+      color: var(--color-text) !important;
+      &::after { background: var(--color-primary) !important; }
+    }
+  }
+
+  // ═════════ 文章详情 ArticleDetail.vue ═════════
+  // 骨架屏加载容器（硬编码 #fff 白底 → 暗色）
+  .skeleton-wrap {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    border-color: var(--color-border);
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: var(--paper-noise);
+      background-size: 200px;
+      opacity: 0.15;
+      pointer-events: none;
+      mix-blend-mode: screen;
+    }
+  }
+  .article-body {
+    background: var(--color-paper);
+  }
+  .empty-card {
+    background: var(--color-paper);
+  }
+  .article-main {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+  }
+  .comments-section {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+  }
+
+  // ═════════ 搜索 Search.vue ═════════
+  // search-filters / suggest-block 已在上方覆盖
+
+  // ═════════ 修改密码 ChangePassword.vue ═════════
+  .password-main {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+  }
+  .tip-card {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    border-color: var(--color-border);
+  }
+
+  // ═════════ 登录 Login.vue ═════════
+  .login-container {
+    background: var(--color-paper);
+  }
+
+  // ═════════ 移动端抽屉 AppHeader.vue drawer-panel ═════════
+  .drawer-panel {
+    background: linear-gradient(180deg, #1b1927 0%, #16141f 100%);
+    box-shadow: -16px 0 40px rgba(0, 0, 0, 0.4);
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.12;
+    }
+  }
+  .drawer-head {
+    border-bottom-color: var(--color-border-light);
+    .drawer-close {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--color-text-secondary);
+      &:hover {
+        background: var(--color-primary);
+        color: #fff;
+      }
+    }
+  }
+  .drawer-foot {
+    border-top-color: var(--color-border-light);
+  }
+  .drawer-item:hover {
+    background: rgba(196, 69, 54, 0.12);
+  }
+
+  // ═════════ AI 助手 AgentChat.vue ═════════
+  .agent-panel {
+    background: linear-gradient(180deg, #1e1c2b 0%, #17151f 100%);
+    border-color: var(--color-border);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+  }
+  .agent-messages {
+    background: var(--color-bg-deep);
+  }
+  // 助手消息气泡（白底 → 深底）
+  .agent-msg.assistant .agent-bubble {
+    background: linear-gradient(135deg, rgba(45, 42, 65, 0.9) 0%, rgba(32, 30, 48, 0.95) 100%);
+    color: var(--color-text);
+    border-color: var(--color-border);
+    :deep(strong), :deep(b) { color: var(--color-text); }
+    :deep(a) { color: var(--color-primary-light); }
+    :deep(code) { background: rgba(255, 255, 255, 0.06); color: var(--color-accent); }
+    :deep(pre) { background: rgba(10, 9, 18, 0.8); }
+    :deep(blockquote) { border-left-color: var(--color-primary); color: var(--color-text-muted); }
+    :deep(table th) { background: rgba(255, 255, 255, 0.04); }
+    :deep(hr) { border-top-color: var(--color-border); }
+  }
+  // 输入区域
+  .agent-input {
+    background: linear-gradient(180deg, #1a1825 0%, #15131f 100%);
+    border-top-color: var(--color-border);
+  }
+  .agent-hint {
+    background: transparent;
+    color: var(--color-text-muted);
+  }
+  // 打字动画点
+  .agent-typing span {
+    background: var(--color-text-muted);
+  }
+
+  // ═════════ 音乐播放器 MusicPlayer.vue ═════════
+  .music-floater {
+    // 展开面板
+    .panel {
+      background: linear-gradient(180deg, #1e1c2b 0%, #17151f 100%);
+      border-color: var(--color-border);
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5);
+      &::before {
+        mix-blend-mode: screen;
+        opacity: 0.12;
+      }
+    }
+    // 收起小按钮
+    .mini-btn {
+      background: linear-gradient(135deg, #2d2a3f 0%, #221f30 100%);
+      border-color: var(--color-border);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    // 面板头部
+    .panel-head {
+      border-bottom-color: var(--color-border);
+      .head-title { color: var(--color-text); }
+      .head-right .icon-btn:hover { background: rgba(196, 69, 54, 0.15); }
+      .head-right .badge-dot { box-shadow: 0 0 0 2px var(--color-bg-deep); }
+    }
+    // 当前播放文字
+    .np-title { color: var(--color-text); }
+    .np-artist { color: var(--color-text-muted); }
+    // 控制按钮（白底 → 暗玻璃）
+    .controls .ctrl:not(.play):not(.small) {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.12);
+      &:hover:not(:disabled) { background: var(--color-primary); }
+    }
+    // 进度条滑块
+    .progress-row .progress-thumb {
+      background: var(--color-text);
+    }
+    // Tab 切换
+    .tabs {
+      background: rgba(255, 255, 255, 0.04);
+      border-color: var(--color-border);
+      .tab.active {
+        background: rgba(196, 69, 54, 0.15);
+        color: var(--color-primary);
+        box-shadow: none;
+      }
+    }
+    // 播放列表项
+    .track-item:hover { background: rgba(196, 69, 54, 0.1); }
+    .track-item.active { background: rgba(196, 69, 54, 0.12); }
+    .ti-name { color: var(--color-text); }
+    // Tab 内容容器
+    .tab-pane { background: transparent; }
+    .list-pane { background: transparent; }
+    // 添加音乐区块（需 !important 覆盖 scoped 样式）
+    .add-block {
+      background: rgba(255, 255, 255, 0.04) !important;
+      border-color: var(--color-border) !important;
+    }
+    .upload-block:hover,
+    .upload-block.dragging {
+      background: rgba(196, 69, 54, 0.08) !important;
+    }
+    .add-title { color: var(--color-text) !important; }
+    .add-desc { color: var(--color-text-muted) !important; }
+    // URL 输入框（Element Plus 内部，需 :deep + !important）
+    .url-input {
+      :deep(.el-input__wrapper) {
+        background: rgba(255, 255, 255, 0.06) !important;
+        box-shadow: 0 0 0 1px var(--color-border) inset !important;
+      }
+      :deep(.el-input__inner) {
+        color: var(--color-text) !important;
+        &::placeholder { color: var(--color-text-muted) !important; }
+      }
+    }
+    .url-input :deep(.el-input__wrapper) {
+      background: rgba(255, 255, 255, 0.05);
+    }
+  }
+
+  // ═════════ 发帖编辑器 PostEditor.vue ═════════
+  .editor-card {
+    background: linear-gradient(180deg, #211f2e 0%, #1b1927 100%);
+    border-color: var(--color-border);
+    &::before {
+      mix-blend-mode: screen;
+      opacity: 0.15;
+    }
+  }
+}
+
+// ============================================
+// 无障碍：尊重 prefers-reduced-motion
+// ============================================
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

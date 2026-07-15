@@ -1,0 +1,151 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: blog-server
+  profiles:
+    # 默认 prod：避免误启动时沿用 dev 的弱密码/JWT 密钥/Swagger 公开。
+    # 本地开发请用 mvn spring-boot:run -Dspring-boot.run.profiles=dev 或 IDE 指定 dev profile
+    active: ${SPRING_PROFILES_ACTIVE:prod}
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 100MB
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 5000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+  sql:
+    init:
+      enabled: false   # 由 Flyway 接管建表，禁用含 DROP TABLE 的 schema.sql 自动初始化
+
+  # 数据库版本迁移（Flyway）
+  # baseline-on-migrate: 已有数据表的库首次启动会被标记为基线(version=1)，V1 不再执行，避免清空/重复数据
+  # 全新库：V1 正常执行建表与初始化数据
+  flyway:
+    enabled: ${BLOG_FLYWAY_ENABLED:true}
+    baseline-on-migrate: true
+    baseline-version: 1
+    locations: classpath:db/migration
+    table: flyway_schema_history
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+    cache-enabled: false
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  mapper-locations: classpath*:mapper/**/*.xml
+
+# 自定义配置
+blog:
+  jwt:
+    # 生产必须通过环境变量 BLOG_JWT_SECRET 提供 >= 32 字符的密钥；
+    # 未配置时应用会生成一次性随机密钥（重启后失效），仅用于本地开发。
+    secret: ${BLOG_JWT_SECRET:}
+    access-expire-seconds: 7200       # 2h
+    refresh-expire-seconds: 604800    # 7d
+    header: Authorization
+    prefix: "Bearer "
+  cors:
+    allowed-origins:
+      - http://localhost:5173
+      - http://localhost:5174
+      - http://localhost:5175
+  cookie:
+    domain: ${BLOG_COOKIE_DOMAIN:localhost}   # 开发用 localhost 使 web(5174)/admin(5175) 共享；生产改为站点域名
+    secure: ${BLOG_COOKIE_SECURE:false}        # 生产 HTTPS 必须置 true（HttpOnly + Secure 才安全）
+  upload:
+    # 必须用绝对路径: Spring Boot 嵌入式 Tomcat 的 ApplicationPart.write(...)
+    # 在 dest.getPath() 是相对路径时, 会把目标放到 ServletContext.TEMPDIR
+    # (= catalina.base/work/Tomcat/localhost/ROOT/) 下, 而非 user.dir, 引发
+    # "系统找不到指定的路径" FileNotFoundException. 默认值用 ${user.dir} 拼绝对路径.
+    # 生产请用 BLOG_UPLOAD_DIR 环境变量覆盖到 /data/blog/uploads 等.
+    base-dir: ${BLOG_UPLOAD_DIR:${user.dir}/uploads}
+    base-url: ${BLOG_UPLOAD_URL:/api/files/view/}
+  init:
+    schema: ${BLOG_INIT_SCHEMA:false}
+    data: ${BLOG_INIT_DATA:true}
+    # 初始管理员账号（生产首次部署用，仅当库中无任何 ADMIN 角色用户时创建一次）
+    admin:
+      username: ${BLOG_INIT_ADMIN_USERNAME:}
+      password: ${BLOG_INIT_ADMIN_PASSWORD:}
+      email: ${BLOG_INIT_ADMIN_EMAIL:}
+  search:
+    enabled: false          # 是否启用 ES 搜索
+    fallback-mysql: true    # ES 不可用时回退 MySQL
+  rate-limit:
+    enabled: true
+    default-qps: 100
+    admin-unlimited: true      # 管理员(role=1)免限流
+    anonymous-limit: 5         # 未登录访客的兜底上限（开放 public-chat 时尤其有用）
+    role-quota:                # 按角色覆盖配额（role -> limit/window）；命中即覆盖注解默认值
+      "2":                     # 普通用户(role=2)：登录用户比匿名访客更宽松
+        limit: 50
+        window: 60
+  agent:
+    # AI 写作助手/对话。默认关闭；设为 true 后，配 api-key 走真实模型，或开 mock 走本地演示。
+    enabled: ${BLOG_AGENT_ENABLED:false}
+    provider: ${BLOG_AGENT_PROVIDER:openai}      # openai | deepseek | qwen | ollama | custom（ollama 本地免 API Key）
+    base-url: ${BLOG_AGENT_BASE_URL:}            # 留空则由 provider 决定默认值（见 AgentProperties）
+    api-key: ${BLOG_AGENT_API_KEY:}              # 生产必须走环境变量注入，禁止硬编码；ollama 本地部署可不填
+    model: ${BLOG_AGENT_MODEL:}                  # 留空则由 provider 决定默认值
+    temperature: 0.7
+    max-tokens: 1024
+    timeout-seconds: 30
+    max-iterations: 5
+    conversation-ttl-minutes: 30
+    public-chat: false
+    mock: ${BLOG_AGENT_MOCK:false}               # true 时无需 key，用规则生成结果
+    tools:                                     # 外部工具开关（均免 API Key，依赖出站网络）
+      weather:                                   # get_weather：Open-Meteo 天气查询
+        enabled: ${BLOG_AGENT_TOOL_WEATHER:true}
+      web:                                       # web_fetch：抓取网页正文
+        enabled: ${BLOG_AGENT_TOOL_WEB:true}
+
+# 接口文档与调试工具默认关闭，仅允许通过 dev 等特定 profile 显式开启（见 application-dev.yml），
+# 避免在生产环境暴露 Swagger/Knife4j 调试入口。
+springdoc:
+  api-docs:
+    enabled: false
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: false
+    path: /swagger-ui.html
+  default-flat-param-object: true
+
+knife4j:
+  enable: false
+  setting:
+    language: zh_cn
+
+logging:
+  level:
+    root: INFO
+    com.blog: DEBUG
+    org.springframework.security: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

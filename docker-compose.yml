@@ -1,0 +1,138 @@
+# 博客系统生产编排：MySQL + Redis + 后端 + Nginx(托管前端+反代)
+# 用法：
+#   1) 复制本文件同目录的 .env.example 为 .env 并填好所有密钥/域名
+#   2) 构建前端：见 deploy/build-frontends.sh（输出 blog-web/dist、blog-admin/dist）
+#   3) docker compose up -d
+# 注意：MySQL / Redis 仅挂在内部网络，不映射公网端口；如需远程运维请走跳板机/SSH 隧道。
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: blog-mysql
+    restart: unless-stopped
+    environment:
+      # root 密码独立变量，仅用于运维；应用走下方 BLOG_DB_USER / BLOG_DB_PASSWORD 业务账号
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DB:-blog_system}
+      # 业务账号：MySQL entrypoint 会自动创建并授予 ${MYSQL_DATABASE}.* 全权限
+      MYSQL_USER: ${BLOG_DB_USER:-blog_app}
+      MYSQL_PASSWORD: ${BLOG_DB_PASSWORD}
+      TZ: Asia/Shanghai
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-authentication-plugin=mysql_native_password
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # ⚠️ 不再挂载 ./sql 到 docker-entrypoint-initdb.d：
+      # sql/01_schema.sql 含 DROP DATABASE，首次启动会被自动执行导致清库；
+      # 权威迁移由 Flyway 托管（blog-server/src/main/resources/db/migration）。
+    networks: [blog-net]
+    healthcheck:
+      # 用 MYSQL_PWD 环境变量传密码，避免在 ps/inspect 中泄漏
+      test: ["CMD","sh","-c","MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysqladmin ping -h localhost -uroot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 1g
+
+  redis:
+    image: redis:7-alpine
+    container_name: blog-redis
+    restart: unless-stopped
+    # 强制密码 + 仅监听内网；bind 到容器网卡即可（已在 blog-net 内部）
+    command: redis-server --requirepass ${REDIS_PASSWORD} --save 60 1
+    environment:
+      # REDISCLI_AUTH 供 healthcheck 使用，避免 -a 在进程列表泄漏密码
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+    networks: [blog-net]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 256m
+
+  server:
+    build: ./blog-server
+    container_name: blog-server
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      TZ: Asia/Shanghai
+      # 数据源（业务账号，非 root）
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DB: ${MYSQL_DB:-blog_system}
+      MYSQL_USER: ${BLOG_DB_USER:-blog_app}
+      MYSQL_PASSWORD: ${BLOG_DB_PASSWORD}
+      # Redis
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # JWT（必填，>=32 字符）
+      BLOG_JWT_SECRET: ${BLOG_JWT_SECRET}
+      # 邮件
+      MAIL_HOST: ${MAIL_HOST:-smtp.qq.com}
+      MAIL_PORT: "${MAIL_PORT:-465}"
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      # Cookie（生产 HTTPS）
+      BLOG_COOKIE_DOMAIN: ${COOKIE_DOMAIN}
+      BLOG_COOKIE_SECURE: "true"
+      # 上传持久卷
+      BLOG_UPLOAD_DIR: /data/blog/uploads
+      # CORS 白名单（必填，逗号分隔真实前端域名）
+      BLOG_CORS_ORIGINS: ${BLOG_CORS_ORIGINS}
+      # Agent（默认关闭，按需开启）
+      BLOG_AGENT_ENABLED: "${BLOG_AGENT_ENABLED:-false}"
+      BLOG_AGENT_PUBLIC_CHAT: "${BLOG_AGENT_PUBLIC_CHAT:-false}"
+      BLOG_AGENT_MOCK: "${BLOG_AGENT_MOCK:-false}"
+      # 初始管理员（仅当库中无任何 ADMIN 角色用户时创建一次，建议首次登录后立即改密）
+      BLOG_INIT_ADMIN_USERNAME: ${BLOG_INIT_ADMIN_USERNAME:-admin}
+      BLOG_INIT_ADMIN_PASSWORD: ${BLOG_INIT_ADMIN_PASSWORD:-}
+      BLOG_INIT_ADMIN_EMAIL: ${BLOG_INIT_ADMIN_EMAIL:-}
+      # 日志落盘
+      LOG_PATH: /data/blog/logs
+      # JVM 内存（按机器规格调整，默认 512m 适配 2G 云服务器）
+      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx512m}
+    ports:
+      # 业务端口不直对外，由 nginx 反代；此处仅暴露供 nginx 同网络访问（也可不映射）
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - uploads-data:/data/blog/uploads
+      - ./deploy/logs/server:/data/blog/logs   # 绑定挂载，便于宿主机直接查日志
+    networks: [blog-net]
+    mem_limit: 768m
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: blog-nginx
+    restart: unless-stopped
+    depends_on:
+      - server
+    volumes:
+      - ./deploy/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./blog-web/dist:/usr/share/nginx/html/blog-web:ro
+      - ./blog-admin/dist:/usr/share/nginx/html/blog-admin:ro
+      - ./deploy/nginx/certs:/etc/nginx/certs:ro   # 放域名证书（fullchain.pem / privkey.pem）
+      - ./deploy/logs/nginx:/var/log/nginx          # 绑定挂载日志
+    ports:
+      - "80:80"
+      - "443:443"
+    networks: [blog-net]
+    mem_limit: 128m
+
+networks:
+  blog-net:
+    driver: bridge
+
+volumes:
+  mysql-data:
+  redis-data:
+  uploads-data:
