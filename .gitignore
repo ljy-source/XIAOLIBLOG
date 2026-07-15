@@ -59,3 +59,16 @@ credentials/
 # ===================== 本地临时 =====================
 tmp_login.json
 db_status.txt
+
+# ===================== 内部工作日志（仅本地保留，不对外公开） =====================
+docs/audit-report-2026-07-15.md
+docs/fix-report-2026-07-15.md
+docs/product-design-review.md
+docs/云服务器部署问题清单-2026-07-14.md
+docs/产品设计缺点分析-产品视角.md
+docs/后台登录跳转诊断.md
+docs/问题修复实施记录-2026-07-14.md
+docs/问题修复记录.md
+docs/项目问题复审报告.md
+docs/项目问题审计报告-2026-07-14.md
+docs/项目问题评审报告.md
