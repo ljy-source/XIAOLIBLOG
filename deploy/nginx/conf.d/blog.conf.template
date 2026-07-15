@@ -18,6 +18,12 @@ map $http_upgrade $connection_upgrade {
     ''      close;
 }
 
+# 边缘限流：按客户端 IP 限速，防止恶意刷接口 / 暴力破解
+# zone=perip:10m → 用 10MB 共享内存记录 IP 状态，约可容纳 ~16 万个 IP
+# rate=20r/s → 每 IP 每秒最多 20 请求（突发见下方 burst）
+# 注意：与后端 RateLimitAspect 互补——Nginx 拦在应用层之前，保护下游资源
+limit_req_zone $binary_remote_addr zone=perip:10m rate=20r/s;
+
 # 后端反代公共片段（用 include 复用，避免在两个 server 块重复）
 # 放在 server 块外的 location 不能直接复用，故此处仍按 server 分别写
 
@@ -47,8 +53,9 @@ server {
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header Referrer-Policy "no-referrer" always;
 
-    # 上传体积：单图实际上限 5MB，这里设 10m 留余量；如需上传更大文件请同步调后端 multipart 限制
-    client_max_body_size 10m;
+    # 上传体积：对齐后端 application.yml multipart 限制（max-request-size 120MB，视频 100MB）
+    # 历史教训：原值 10m 会导致视频上传被 Nginx 413 拦截
+    client_max_body_size 120m;
 
     root /usr/share/nginx/html/blog-web;
     index index.html;
@@ -57,14 +64,24 @@ server {
     access_log /var/log/nginx/blog-web.access.log;
     error_log  /var/log/nginx/blog-web.error.log;
 
-    # 前端静态资源缓存
+    # 前端静态资源长缓存（hash 文件名，可安全 immutable）
     location /assets/ {
         expires 30d;
         add_header Cache-Control "public, immutable";
     }
 
+    # index.html 必须禁缓存：发版后用户才能拿到新的 hashed 资源引用
+    # 否则浏览器用旧 index.html 去加载已删除的旧 chunk → 白屏
+    location = /index.html {
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+        expires 0;
+    }
+
     # 后端 API 反代（同 docker 网络，用服务名 server:8080）
     location /api/ {
+        # 边缘限流：突发 40 个请求排队，超出直接 503，保护后端
+        limit_req zone=perip burst=40 nodelay;
+
         proxy_pass http://server:8080;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -109,7 +126,7 @@ server {
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header Referrer-Policy "no-referrer" always;
 
-    client_max_body_size 10m;
+    client_max_body_size 120m;
 
     root /usr/share/nginx/html/blog-admin;
     index index.html;
@@ -122,7 +139,14 @@ server {
         add_header Cache-Control "public, immutable";
     }
 
+    location = /index.html {
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+        expires 0;
+    }
+
     location /api/ {
+        limit_req zone=perip burst=40 nodelay;
+
         proxy_pass http://server:8080;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
