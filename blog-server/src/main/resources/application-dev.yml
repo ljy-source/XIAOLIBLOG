@@ -33,6 +33,11 @@ spring:
             port: 465
     default-encoding: UTF-8
 
+# 开发环境输出 DEBUG 日志，便于排查 SQL / 业务细节
+logging:
+  level:
+    com.blog: DEBUG
+
 # 邮件发件人配置
 blog:
   jwt:

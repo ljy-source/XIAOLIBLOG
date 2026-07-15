@@ -18,7 +18,10 @@ services:
       MYSQL_USER: ${BLOG_DB_USER:-blog_app}
       MYSQL_PASSWORD: ${BLOG_DB_PASSWORD}
       TZ: Asia/Shanghai
-    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-authentication-plugin=mysql_native_password
+    # MySQL 8.0 默认 caching_sha2_password，JDBC 驱动已支持；
+    # --default-authentication-plugin=mysql_native_password 在 8.0 已弃用、8.4 移除，故删去。
+    # 应用账号走 SSL（useSSL=true）完成密钥交换，无需 allowPublicKeyRetrieval。
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     volumes:
       - mysql-data:/var/lib/mysql
       # ⚠️ 不再挂载 ./sql 到 docker-entrypoint-initdb.d：

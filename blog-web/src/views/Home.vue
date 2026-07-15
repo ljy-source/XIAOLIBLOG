@@ -228,6 +228,9 @@
 import { ref, onMounted, onBeforeUnmount, onActivated, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSiteStore } from '@/stores/site'
+
+// 显式声明组件名，供 <keep-alive include="Home"> 匹配
+defineOptions({ name: 'Home' })
 import {
   getHotArticles,
   getLatestArticles,
@@ -793,7 +796,7 @@ onActivated(() => {
   align-items: center;
   gap: 16px;
   padding: 22px 24px;
-  background: linear-gradient(180deg, #fff 0%, #fdfaf3 100%);
+  background: linear-gradient(180deg, var(--color-paper) 0%, var(--color-paper-warm) 100%);
   border: 1px solid var(--color-border-light);
   border-radius: var(--radius-lg);
   transition: all 0.4s var(--ease-out);
@@ -919,7 +922,7 @@ onActivated(() => {
 
 .side-block {
   padding: 24px;
-  background: linear-gradient(180deg, #fff 0%, #fdfaf3 100%);
+  background: linear-gradient(180deg, var(--color-paper) 0%, var(--color-paper-warm) 100%);
   border: 1px solid var(--color-border-light);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);

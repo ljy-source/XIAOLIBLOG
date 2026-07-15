@@ -43,6 +43,7 @@ public class LikeCollectServiceImpl implements LikeCollectService {
                 .eq(LikeCollect::getUserId, userId)
                 .eq(LikeCollect::getArticleId, articleId)
                 .eq(LikeCollect::getType, type));
+        // 复用首次查询的 Article，避免通知逻辑里重复 selectById
         if (existing != null) {
             likeCollectMapper.deleteById(existing);
             // 计数 -1
@@ -52,23 +53,10 @@ public class LikeCollectServiceImpl implements LikeCollectService {
                     .setSql(col + " = IF(" + col + " > 0, " + col + " - 1, 0)"));
             // 取消点赞文章 → 通知作者（收藏不通知）
             if (type == 1) {
-                try {
-                    Article art = articleMapper.selectById(articleId);
-                    if (art != null && art.getUserId() != null && !art.getUserId().equals(userId)) {
-                        User u = userMapper.selectById(userId);
-                        String name = u != null ? (u.getNickname() != null ? u.getNickname() : u.getUsername()) : "有人";
-                        String title = art.getTitle() != null
-                                ? (art.getTitle().length() > 20 ? art.getTitle().substring(0, 20) + "…" : art.getTitle())
-                                : "";
-                        notificationService.notify(art.getUserId(),
-                                com.blog.common.constant.CommonConstants.NotifyType.ARTICLE_UNLIKE,
-                                "有人取消了点赞",
-                                name + " 取消了《" + title + "》的点赞",
-                                articleId, userId);
-                    }
-                } catch (Exception e) {
-                    log.warn("取消点赞通知发送失败(已忽略): {}", e.getMessage());
-                }
+                notifyArticleOwner(a, userId, articleId,
+                        com.blog.common.constant.CommonConstants.NotifyType.ARTICLE_UNLIKE,
+                        "有人取消了点赞",
+                        " 取消了《", "》的点赞");
             }
             return false;
         } else {
@@ -89,25 +77,30 @@ public class LikeCollectServiceImpl implements LikeCollectService {
                     .setSql(col + " = " + col + " + 1"));
             // 点赞文章 → 通知作者（收藏不通知，避免打扰）
             if (type == 1) {
-                try {
-                    Article art = articleMapper.selectById(articleId);
-                    if (art != null && art.getUserId() != null && !art.getUserId().equals(userId)) {
-                        User u = userMapper.selectById(userId);
-                        String name = u != null ? (u.getNickname() != null ? u.getNickname() : u.getUsername()) : "有人";
-                        String title = art.getTitle() != null
-                                ? (art.getTitle().length() > 20 ? art.getTitle().substring(0, 20) + "…" : art.getTitle())
-                                : "";
-                        notificationService.notify(art.getUserId(),
-                                com.blog.common.constant.CommonConstants.NotifyType.ARTICLE_LIKE,
-                                "有人赞了你的文章",
-                                name + " 赞了《" + title + "》",
-                                articleId, userId);
-                    }
-                } catch (Exception e) {
-                    log.warn("点赞通知发送失败(已忽略): {}", e.getMessage());
-                }
+                notifyArticleOwner(a, userId, articleId,
+                        com.blog.common.constant.CommonConstants.NotifyType.ARTICLE_LIKE,
+                        "有人赞了你的文章",
+                        " 赞了《", "》");
             }
             return true;
+        }
+    }
+
+    /** 通知文章作者被点赞/取消点赞，复用已查到的 Article，避免重复 selectById */
+    private void notifyArticleOwner(Article art, Long userId, Long articleId,
+                                     int notifyType, String title, String prefix, String suffix) {
+        try {
+            if (art != null && art.getUserId() != null && !art.getUserId().equals(userId)) {
+                User u = userMapper.selectById(userId);
+                String name = u != null ? (u.getNickname() != null ? u.getNickname() : u.getUsername()) : "有人";
+                String articleTitle = art.getTitle() != null
+                        ? (art.getTitle().length() > 20 ? art.getTitle().substring(0, 20) + "…" : art.getTitle())
+                        : "";
+                notificationService.notify(art.getUserId(), notifyType, title,
+                        name + prefix + articleTitle + suffix, articleId, userId);
+            }
+        } catch (Exception e) {
+            log.warn("点赞通知发送失败(已忽略): {}", e.getMessage());
         }
     }
 

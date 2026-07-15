@@ -35,6 +35,7 @@ import com.blog.modules.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -96,7 +97,7 @@ public class ArticleServiceImpl implements ArticleService {
 
         // 上一篇 / 下一篇
         Article prev = articleMapper.selectOne(new LambdaQueryWrapper<Article>()
-                .eq(Article::getStatus, 1)
+                .eq(Article::getStatus, CommonConstants.ArticleStatus.PUBLISHED)
                 .lt(Article::getId, id)
                 .orderByDesc(Article::getId).last("LIMIT 1"));
         if (prev != null) {
@@ -104,7 +105,7 @@ public class ArticleServiceImpl implements ArticleService {
             vo.setPrevTitle(prev.getTitle());
         }
         Article next = articleMapper.selectOne(new LambdaQueryWrapper<Article>()
-                .eq(Article::getStatus, 1)
+                .eq(Article::getStatus, CommonConstants.ArticleStatus.PUBLISHED)
                 .gt(Article::getId, id)
                 .orderByAsc(Article::getId).last("LIMIT 1"));
         if (next != null) {
@@ -171,7 +172,7 @@ public class ArticleServiceImpl implements ArticleService {
     public List<ArticleVO> listHot(int limit) {
         Page<Article> p = articleMapper.selectPage(new Page<>(1, limit),
                 new LambdaQueryWrapper<Article>()
-                        .eq(Article::getStatus, 1)
+                        .eq(Article::getStatus, CommonConstants.ArticleStatus.PUBLISHED)
                         .orderByDesc(Article::getViewCount)
                         .orderByDesc(Article::getLikeCount));
         return toVOList(p.getRecords());
@@ -181,7 +182,7 @@ public class ArticleServiceImpl implements ArticleService {
     public List<ArticleVO> listLatest(int limit) {
         Page<Article> p = articleMapper.selectPage(new Page<>(1, limit),
                 new LambdaQueryWrapper<Article>()
-                        .eq(Article::getStatus, 1)
+                        .eq(Article::getStatus, CommonConstants.ArticleStatus.PUBLISHED)
                         .orderByDesc(Article::getPublishTime));
         return toVOList(p.getRecords());
     }
@@ -190,7 +191,7 @@ public class ArticleServiceImpl implements ArticleService {
     public List<ArticleVO> listFeatured(int limit) {
         Page<Article> p = articleMapper.selectPage(new Page<>(1, limit),
                 new LambdaQueryWrapper<Article>()
-                        .eq(Article::getStatus, 1)
+                        .eq(Article::getStatus, CommonConstants.ArticleStatus.PUBLISHED)
                         .eq(Article::getIsFeatured, 1)
                         .orderByDesc(Article::getCreateTime));
         return toVOList(p.getRecords());
@@ -212,7 +213,7 @@ public class ArticleServiceImpl implements ArticleService {
         List<Long> candidates = new ArrayList<>(scoreMap.keySet());
         List<Article> articles = articleMapper.selectList(new LambdaQueryWrapper<Article>()
                 .in(Article::getId, candidates)
-                .eq(Article::getStatus, 1));
+                .eq(Article::getStatus, CommonConstants.ArticleStatus.PUBLISHED));
         articles.sort((a, b) -> {
             int s = scoreMap.get(b.getId()).compareTo(scoreMap.get(a.getId()));
             if (s != 0) return s;
@@ -349,7 +350,7 @@ public class ArticleServiceImpl implements ArticleService {
 
     @Override
     @Transactional
-    @CacheEvict(value = {"category:list", "tag:list"}, allEntries = true)
+    @CacheEvict(value = {"category:list", "tag:list", "article:overview"}, allEntries = true)
     public Long create(ArticleSaveDTO dto, Long userId) {
         Article a = new Article();
         a.setTitle(dto.getTitle());
@@ -415,7 +416,7 @@ public class ArticleServiceImpl implements ArticleService {
 
     @Override
     @Transactional
-    @CacheEvict(value = {"category:list", "tag:list"}, allEntries = true)
+    @CacheEvict(value = {"category:list", "tag:list", "article:overview"}, allEntries = true)
     public void update(Long id, ArticleSaveDTO dto, Long userId) {
         Article a = articleMapper.selectById(id);
         if (a == null) throw BizException.notFound("文章不存在");
@@ -497,7 +498,7 @@ public class ArticleServiceImpl implements ArticleService {
 
     @Override
     @Transactional
-    @CacheEvict(value = {"category:list", "tag:list"}, allEntries = true)
+    @CacheEvict(value = {"category:list", "tag:list", "article:overview"}, allEntries = true)
     public void delete(Long id, Long userId) {
         Article a = articleMapper.selectById(id);
         if (a == null) throw BizException.notFound("文章不存在");
@@ -505,6 +506,9 @@ public class ArticleServiceImpl implements ArticleService {
         articleTagMapper.deleteByArticleId(id);
         // 级联删除该帖子的评论及其点赞，避免帖子删除后评论仍残留在「我的评论」
         commentService.deleteByArticle(id);
+        // 级联清理点赞 / 收藏记录，避免「我的点赞/收藏」出现指向已删文章的脏数据
+        likeCollectMapper.delete(new LambdaQueryWrapper<LikeCollect>()
+                .eq(LikeCollect::getArticleId, id));
         if (a.getCategoryId() != null) {
             categoryMapper.update(null, new LambdaUpdateWrapper<Category>()
                     .eq(Category::getId, a.getCategoryId())
@@ -513,6 +517,7 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     @Override
+    @CacheEvict(value = {"category:list", "tag:list", "article:overview"}, allEntries = true)
     public void updateStatus(Long id, Integer status, Long userId) {
         Article a = articleMapper.selectById(id);
         if (a == null) throw BizException.notFound("文章不存在");
@@ -528,6 +533,7 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     @Override
+    @CacheEvict(value = "article:overview", allEntries = true)
     public void updateTopFeatured(Long id, Integer isTop, Integer isFeatured, Long userId) {
         Article a = articleMapper.selectById(id);
         if (a == null) throw BizException.notFound("文章不存在");
@@ -552,9 +558,12 @@ public class ArticleServiceImpl implements ArticleService {
             v.setArticles(new ArrayList<>());
             map.put(key, v);
         }
-        // 2) 文章列表仍按 (status, publish_time) 复合索引有序拉取，挂到对应月份下供前端展示
+        // 2) 文章列表只 select 归档展示所需字段（id/title/publish_time/create_time/category_id/user_id），
+        //    避免把 content / html_content 等大字段全表拉进内存导致 OOM
         List<Article> all = articleMapper.selectList(new LambdaQueryWrapper<Article>()
-                .eq(Article::getStatus, 1)
+                .select(Article::getId, Article::getTitle, Article::getPublishTime,
+                        Article::getCreateTime, Article::getCategoryId, Article::getUserId)
+                .eq(Article::getStatus, CommonConstants.ArticleStatus.PUBLISHED)
                 .orderByDesc(Article::getPublishTime));
         for (Article a : all) {
             LocalDateTime t = a.getPublishTime() != null ? a.getPublishTime() : a.getCreateTime();
@@ -568,6 +577,7 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     @Override
+    @Cacheable(value = "article:overview", key = "'overview'")
     public Map<String, Object> overview() {
         Map<String, Object> map = new HashMap<>();
         long total = articleMapper.selectCount(null);
@@ -592,9 +602,34 @@ public class ArticleServiceImpl implements ArticleService {
 
     @Override
     public void increaseView(Long id) {
+        // 防刷：同一 IP / userId 对同一文章 1 小时内只计一次阅读量
+        String viewer = resolveViewerKey();
+        if (viewer != null) {
+            String dedupKey = CommonConstants.CacheKey.ARTICLE_VIEW + "dedup:" + id + ":" + viewer;
+            Boolean firstTime = redisTemplate.opsForValue()
+                    .setIfAbsent(dedupKey, "1", java.time.Duration.ofHours(1));
+            if (!Boolean.TRUE.equals(firstTime)) {
+                return; // 1 小时内已计过，跳过
+            }
+        }
         String key = CommonConstants.CacheKey.ARTICLE_VIEW + id;
         redisTemplate.opsForValue().increment(key);
         redisTemplate.expire(key, java.time.Duration.ofHours(2));
+    }
+
+    /**
+     * 解析当前请求的浏览者标识（优先 userId，其次 IP）。
+     * 无 request 上下文（如定时任务调用）时返回 null，退化为不去重。
+     */
+    private String resolveViewerKey() {
+        try {
+            jakarta.servlet.http.HttpServletRequest req = ((org.springframework.web.context.request.ServletRequestAttributes)
+                    org.springframework.web.context.request.RequestContextHolder.currentRequestAttributes()).getRequest();
+            Long uid = com.blog.security.SecurityUtil.getCurrentUserIdNullable();
+            return uid != null ? "u" + uid : "ip" + (req.getRemoteAddr() != null ? req.getRemoteAddr() : "unknown");
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** 定时落库 */
@@ -656,7 +691,7 @@ public class ArticleServiceImpl implements ArticleService {
                     ? 0L
                     : articleMapper.selectCount(new LambdaQueryWrapper<Article>()
                             .in(Article::getId, aids)
-                            .eq(Article::getStatus, 1));
+                            .eq(Article::getStatus, CommonConstants.ArticleStatus.PUBLISHED));
             tagMapper.update(null, new LambdaUpdateWrapper<Tag>()
                     .eq(Tag::getId, tid)
                     .set(Tag::getArticleCount, cnt == null ? 0 : cnt.intValue()));

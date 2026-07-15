@@ -452,7 +452,7 @@ onBeforeUnmount(() => {
 .month-label {
   text-align: center;
   padding: 12px 6px;
-  background: linear-gradient(180deg, #fff 0%, #fdfaf3 100%);
+  background: linear-gradient(180deg, var(--color-paper) 0%, var(--color-paper-warm) 100%);
   border: 1px solid var(--color-border);
   border-radius: 10px;
   position: relative;
@@ -593,7 +593,7 @@ onBeforeUnmount(() => {
 }
 
 .side-card {
-  background: linear-gradient(180deg, #fff 0%, #fdfaf3 100%);
+  background: linear-gradient(180deg, var(--color-paper) 0%, var(--color-paper-warm) 100%);
   border: 1px solid var(--color-border-light);
   border-radius: var(--radius-lg);
   padding: 22px;

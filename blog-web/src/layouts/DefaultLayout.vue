@@ -5,7 +5,11 @@
       <router-view v-slot="{ Component, route }">
         <transition name="page" mode="out-in">
           <div :key="route.fullPath" class="page-wrap">
-            <component :is="Component" />
+            <!-- 仅缓存 Home 页（从发帖页返回时复用列表数据，触发 onActivated 刷新分类计数），
+                 其他页面（文章详情等）每次切换重新挂载，避免旧内容残留 -->
+            <keep-alive include="Home">
+              <component :is="Component" />
+            </keep-alive>
           </div>
         </transition>
       </router-view>

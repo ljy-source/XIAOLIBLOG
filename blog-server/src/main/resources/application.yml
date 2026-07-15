@@ -22,6 +22,14 @@ spring:
     multipart:
       max-file-size: 10MB
       max-request-size: 100MB
+  datasource:
+    hikari:
+      # 生产默认连接池参数；dev profile 在 application-dev.yml 中已单独覆盖
+      maximum-pool-size: ${HIKARI_MAX_POOL:30}
+      minimum-idle: ${HIKARI_MIN_IDLE:10}
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -30,9 +38,11 @@ spring:
       timeout: 5000ms
       lettuce:
         pool:
-          max-active: 8
-          max-idle: 8
-          min-idle: 0
+          # 点赞 / 阅读量 / JWT 黑名单 / refresh token / 限流 都走 Redis，8 连接高并发会排队
+          max-active: ${REDIS_POOL_MAX:32}
+          max-idle: ${REDIS_POOL_MAX_IDLE:16}
+          min-idle: ${REDIS_POOL_MIN_IDLE:4}
+          max-wait: 3000ms
   sql:
     init:
       enabled: false   # 由 Flyway 接管建表，禁用含 DROP TABLE 的 schema.sql 自动初始化
@@ -145,7 +155,8 @@ knife4j:
 logging:
   level:
     root: INFO
-    com.blog: DEBUG
+    # 生产默认 INFO；dev profile 在 application-dev.yml 中覆盖为 DEBUG 输出 SQL / 业务细节
+    com.blog: ${LOG_LEVEL_APP:INFO}
     org.springframework.security: WARN
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

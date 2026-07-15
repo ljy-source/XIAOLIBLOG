@@ -1,6 +1,17 @@
 # blog-server systemd 服务（非容器化部署用）
-# 安装：sudo cp deploy/blog-server.service /etc/systemd/system/
-#       sudo systemctl daemon-reload && sudo systemctl enable --now blog-server
+#
+# 安装：
+#   1) sudo useradd -r -d /opt/blog -s /sbin/nologin app
+#   2) sudo mkdir -p /opt/blog /data/blog/uploads /data/blog/logs
+#      sudo chown -R app:app /opt/blog /data/blog
+#   3) 把 blog-server.jar 放到 /opt/blog/，把密钥写到 /opt/blog/blog.env（权限 600，勿入库）
+#   4) sudo cp deploy/blog-server.service /etc/systemd/system/
+#   5) sudo systemctl daemon-reload && sudo systemctl enable --now blog-server
+#
+# blog.env 需包含（参考 .env.example）：
+#   MYSQL_USER / MYSQL_PASSWORD（或 BLOG_DB_USER / BLOG_DB_PASSWORD）
+#   REDIS_PASSWORD / BLOG_JWT_SECRET / BLOG_CORS_ORIGINS / BLOG_COOKIE_DOMAIN ...
+#   JAVA_OPTS=-Xms512m -Xmx1g    # 按机器规格调整，未设置时用下方默认值
 [Unit]
 Description=Blog Server (Spring Boot)
 After=network.target mysql.service redis.service
@@ -10,13 +21,14 @@ Wants=mysql.service redis.service
 Type=simple
 User=app
 WorkingDirectory=/opt/blog
+# JVM 参数优先读 JAVA_OPTS（来自 EnvironmentFile），未设置时用默认值（适配 2G 云服务器）
+Environment=JAVA_OPTS=-Xms256m -Xmx512m
+EnvironmentFile=/opt/blog/blog.env
 ExecStart=/usr/bin/java \
-  -Xms512m -Xmx1g \
+  ${JAVA_OPTS} \
   -Duser.timezone=Asia/Shanghai \
   -jar /opt/blog/blog-server.jar \
   --spring.profiles.active=prod
-# 通过 EnvironmentFile 注入所有密钥（文件权限 600，勿入库）
-EnvironmentFile=/opt/blog/blog.env
 SuccessExitStatus=143
 Restart=on-failure
 RestartSec=10

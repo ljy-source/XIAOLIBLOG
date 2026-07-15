@@ -18,7 +18,10 @@ VOLUME ["/data/blog/uploads"]
 COPY --from=build /app/target/blog-server.jar app.jar
 
 # 创建非 root 用户：避免容器内进程以 root 身份运行，降低 RCE 后的攻击面
-RUN groupadd -r app && useradd -r -g app -d /app -s /sbin/nologin app \
+# 同时安装 wget 供 HEALTHCHECK 探活使用（eclipse-temurin 基础镜像不含 wget/curl）
+RUN apt-get update && apt-get install -y --no-install-recommends wget \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd -r app && useradd -r -g app -d /app -s /sbin/nologin app \
     && mkdir -p /data/blog/uploads /data/blog/logs \
     && chown -R app:app /app /data/blog
 

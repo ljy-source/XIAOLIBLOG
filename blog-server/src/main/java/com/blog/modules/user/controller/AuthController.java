@@ -40,6 +40,8 @@ public class AuthController {
 
     @Operation(summary = "用户登录（用户名密码）")
     @PostMapping("/login")
+    @RateLimit(name = "login", by = "ip", limit = 10, window = 60,
+            message = "登录尝试过于频繁，请稍后再试")
     public Result<LoginVO> login(@Valid @RequestBody LoginDTO dto, HttpServletRequest request, HttpServletResponse response) {
         LoginVO vo = userService.login(dto, LogServiceImpl.currentIp());
         authCookieUtil.addTokenCookies(request, response, vo.getAccessToken(), vo.getRefreshToken(),

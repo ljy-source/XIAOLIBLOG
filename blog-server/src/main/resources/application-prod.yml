@@ -8,10 +8,14 @@ spring:
       enabled: false
 
   # ===== 生产数据库（全部走环境变量，由 DBA 预先建库并授最小权限账号）=====
+  # 用户名/密码兼容两种命名：
+  #   - 容器化：docker-compose 把 BLOG_DB_USER/PASSWORD 映射为 MYSQL_USER/PASSWORD
+  #   - 非容器化（systemd）：直接在 blog.env 设置 BLOG_DB_USER/PASSWORD 即可
+  # 优先读 MYSQL_USER/PASSWORD，未设置时回退 BLOG_DB_USER/PASSWORD。
   datasource:
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DB:blog_system}?useUnicode=true&characterEncoding=utf8&useSSL=true&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=false
-    username: ${MYSQL_USER}
-    password: ${MYSQL_PASSWORD}
+    username: ${MYSQL_USER:${BLOG_DB_USER:}}
+    password: ${MYSQL_PASSWORD:${BLOG_DB_PASSWORD:}}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 20
@@ -35,17 +39,19 @@ spring:
             port: 465
     default-encoding: UTF-8
 
-  # ===== 健康检查（仅暴露 health，供云上探活；其余端点保持关闭）=====
-  management:
-    endpoints:
-      web:
-        exposure:
-          include: health
-    endpoint:
-      health:
-        show-details: never
-    server:
-      port: 8081   # 与业务端口 8080 隔离，外部不可直接访问
+# ===== 健康检查（仅暴露 health，供云上探活；其余端点保持关闭）=====
+# 注意：management 必须是顶级 key，不能放在 spring 下（否则配置不生效）。
+# management.server.port 与业务端口 8080 隔离，仅容器内网/本机可访问。
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+  server:
+    port: 8081
 
 springdoc:
   api-docs:

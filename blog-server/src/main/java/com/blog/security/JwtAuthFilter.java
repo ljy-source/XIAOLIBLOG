@@ -1,6 +1,8 @@
 package com.blog.security;
 
 import com.blog.common.constant.CommonConstants;
+import com.blog.modules.user.entity.User;
+import com.blog.modules.user.mapper.UserMapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -29,6 +31,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
     private final StringRedisTemplate redisTemplate;
+    private final UserMapper userMapper;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -46,14 +49,22 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                         log.debug("token 已在黑名单");
                     } else {
                         Long uid = claims.get("uid", Long.class);
-                        String username = claims.get("username", String.class);
-                        Integer role = claims.get("role", Integer.class);
                         if (uid != null) {
-                            LoginUser loginUser = new LoginUser(uid, username, "", role, 1);
-                            UsernamePasswordAuthenticationToken auth =
-                                    new UsernamePasswordAuthenticationToken(loginUser, null, loginUser.getAuthorities());
-                            auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                            SecurityContextHolder.getContext().setAuthentication(auth);
+                            // 每次请求查 DB 获取最新 role / status，避免 token 中固化的旧角色
+                            // 在用户被降级 / 封禁后仍持权（selectById 走主键索引，开销很小）
+                            User user = userMapper.selectById(uid);
+                            if (user == null) {
+                                log.debug("uid={} 用户不存在, 跳过认证", uid);
+                            } else if (user.getStatus() != null && user.getStatus() == 0) {
+                                log.debug("uid={} 账号已禁用, 跳过认证", uid);
+                            } else {
+                                Integer currentRole = user.getRole();
+                                LoginUser loginUser = new LoginUser(uid, user.getUsername(), "", currentRole, 1);
+                                UsernamePasswordAuthenticationToken auth =
+                                        new UsernamePasswordAuthenticationToken(loginUser, null, loginUser.getAuthorities());
+                                auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                                SecurityContextHolder.getContext().setAuthentication(auth);
+                            }
                         }
                     }
                 }

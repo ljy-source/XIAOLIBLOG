@@ -52,18 +52,26 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public LoginVO login(LoginDTO dto, String ip) {
-        // 失败计数
+        // 双维度失败计数：username 维度防对单账号爆破，ip 维度防轮换用户名绕过
         String failKey = CommonConstants.CacheKey.LOGIN_FAIL_COUNT + dto.getUsername();
+        String ipFailKey = CommonConstants.CacheKey.LOGIN_FAIL_COUNT + "ip:" + (ip != null ? ip : "unknown");
         String failCount = redisTemplate.opsForValue().get(failKey);
         int count = failCount == null ? 0 : Integer.parseInt(failCount);
+        String ipFailCount = redisTemplate.opsForValue().get(ipFailKey);
+        int ipCount = ipFailCount == null ? 0 : Integer.parseInt(ipFailCount);
         if (count >= 5) {
-            logService.recordLoginLog(dto.getUsername(), ip, "登录失败(锁定)", 0, "连续失败超过5次");
+            logService.recordLoginLog(dto.getUsername(), ip, "登录失败(账号锁定)", 0, "连续失败超过5次");
             throw BizException.rateLimit("登录失败次数过多, 请15分钟后再试");
+        }
+        if (ipCount >= 20) {
+            logService.recordLoginLog(dto.getUsername(), ip, "登录失败(IP锁定)", 0, "该IP失败超过20次");
+            throw BizException.rateLimit("该网络登录失败次数过多, 请稍后再试");
         }
 
         User user = getByUsername(dto.getUsername());
         if (user == null) {
             incrFail(failKey);
+            incrFail(ipFailKey);
             logService.recordLoginLog(dto.getUsername(), ip, "登录失败(用户不存在)", 0, null);
             throw BizException.badRequest("用户名或密码错误");
         }
@@ -73,11 +81,12 @@ public class UserServiceImpl implements UserService {
         }
         if (!passwordEncoder.matches(dto.getPassword(), user.getPassword())) {
             incrFail(failKey);
+            incrFail(ipFailKey);
             logService.recordLoginLog(dto.getUsername(), ip, "登录失败(密码错误)", 0, null);
             throw BizException.badRequest("用户名或密码错误");
         }
 
-        // 成功, 清空失败计数
+        // 成功, 清空该账号的失败计数（IP 维度计数保留，避免同 IP 换号继续爆破）
         redisTemplate.delete(failKey);
 
         // 更新最后登录
